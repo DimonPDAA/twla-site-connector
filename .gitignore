@@ -1,0 +1,8 @@
+/vendor/
+/dist/
+*.zip
+.env*
+/config.local.php
+*.dpapi
+*.pem
+*.key

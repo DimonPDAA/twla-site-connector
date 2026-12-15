@@ -1,0 +1,14 @@
+{
+    "slug": "site-connector",
+    "main_file": "site-connector.php",
+    "files": [
+        "site-connector.php",
+        "src/ToolsPage.php",
+        "src/InventoryService.php",
+        "src/IntegrityScanner.php",
+        "src/Release.php",
+        "src/SelfUpdater.php",
+        "README.md",
+        "LICENSE"
+    ]
+}
