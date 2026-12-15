@@ -52,11 +52,8 @@ final class Connection
 
     public static function activate(): void
     {
-        if (get_option('site_connector_login_enabled')) {
-            AdminLogin::configure([], false);
-        }
+        AdminLogin::revokeAll();
         if (!function_exists('sodium_crypto_sign_seed_keypair') || !self::urls()) {
-            AdminLogin::configure([], false);
             update_option(self::KEY, ['status' => 'incompatible'], false);
             return;
         }
@@ -85,7 +82,7 @@ final class Connection
             return;
         }
         if (!self::urls()) {
-            AdminLogin::configure([], false);
+            AdminLogin::revokeAll();
             update_option(self::KEY, ['status' => 'incompatible'], false);
             return;
         }
@@ -180,7 +177,7 @@ final class Connection
             if (!self::replace($before, ['status' => $status])) {
                 return;
             }
-            AdminLogin::configure([], false);
+            AdminLogin::revokeAll();
             wp_clear_scheduled_hook(self::CRON);
             return;
         }
@@ -206,7 +203,7 @@ final class Connection
     public static function disconnect(): void
     {
         $id = get_option(self::KEY);
-        AdminLogin::configure([], false);
+        AdminLogin::revokeAll();
         update_option(self::KEY, ['status' => 'disconnected'], false);
         wp_clear_scheduled_hook(self::CRON);
         if (!empty($id['seed']) && $id['urls'] === self::urls()) {
@@ -292,8 +289,6 @@ final class Connection
         check_admin_referer('site_connector_v2_manage');
         if (($_POST['operation'] ?? '') === 'disconnect') {
             self::disconnect();
-        } elseif (in_array($_POST['operation'] ?? '', ['enable_login','disable_login'], true)) {
-            AdminLogin::configure(get_option(self::KEY, []), $_POST['operation'] === 'enable_login');
         } elseif (($_POST['operation'] ?? '') === 'retry') {
             if (empty(get_option(self::KEY)['seed'])) {
                 self::activate();
@@ -308,7 +303,7 @@ final class Connection
     {
         $id = get_option(self::KEY, []);
         echo '<h2>Connection</h2><p>'.esc_html(self::HUB.' · '.($id['status'] ?? 'unpaired')).'</p>';
-        echo '<p>Registration sends this installation ID, public key, site addresses and plugin version. Inventory is shared only after approval.</p>';
+        echo '<p>Registration sends this installation ID, public key, site addresses and plugin version. Approval shares inventory and allows authorized project staff to open WP Admin.</p>';
         if (!empty($id['last'])) {
             echo '<p>Last contact: '.esc_html(wp_date('Y-m-d H:i T', $id['last'])).'</p>';
         }
@@ -323,13 +318,11 @@ final class Connection
             echo ' <button class="button" name="operation" value="disconnect">Disconnect</button>';
         }
         if (($id['status'] ?? '') === 'connected') {
-            $enabled = AdminLogin::enabled($id);
             echo '<h3>One-click WP Admin</h3>';
-            echo '<p>All staff with access to this project and environment can sign in as a WordPress administrator for up to one hour. Priority is developer, Welcome, then the oldest administrator by ID. Disabling this option ends these sessions.</p>';
+            echo '<p>All staff with access to this project and environment can sign in as a WordPress administrator for up to one hour. Priority is developer, Welcome, then the oldest administrator by ID. Disconnecting ends these sessions.</p>';
             if (!AdminLogin::compatible()) {
                 echo '<p>Compatibility with the current login protections is unconfirmed. Standard WordPress sign-in will be used.</p>';
             }
-            echo '<button class="button" name="operation" value="'.($enabled ? 'disable_login' : 'enable_login').'">'.($enabled ? 'Disable one-click login' : 'Enable one-click login').'</button>';
         }
         echo '</form>';
     }

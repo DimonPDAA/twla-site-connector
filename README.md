@@ -1,4 +1,4 @@
-# Site Connector 0.3.0
+# Site Connector 0.3.1
 
 WordPress plugin for local inventory and read-only file integrity checks. Install the ZIP under Plugins → Add New → Upload Plugin. Open Tools → Site Connector as an administrator. Use Start scan and Continue scan to process bounded batches. A running scan blocks self-update until it finishes. No remote file changes or automatic repairs.
 
@@ -12,9 +12,9 @@ An operator must approve a verified address before inventory is shared. The serv
 
 ## One-click WP Admin
 
-Disabled by default. Only enable on a trusted, connected installation under Tools → Site Connector. Every staff member with access to the project and environment can then use the same administrator account. The first available administrator is selected by login priority (developer, Welcome, then lowest ID). No passwords are transmitted. For individual attribution use the service audit log. Do not enable where shared administrator accounts are forbidden.
+Approval automatically enables one-click login, including on previously approved sites after updating. Staff with access to the project and environment and service super administrators can use the same WordPress administrator account. The first available administrator is selected by login priority (developer, Welcome, then lowest ID). No passwords are transmitted. For individual attribution use the service audit log. Do not connect sites where shared administrator accounts are forbidden.
 
-The browser returns to wpsupport.plainbase.fyi to verify the original session within 60 seconds. The signed exchange with api.plainbase.fyi reports the local account ID. A separate WordPress session lasts up to one hour. Disable the feature or disconnect to revoke sessions. Only the tested core login stack with a stock Twenty Twenty-Four or Twenty Twenty-Five theme and no unknown plugins is supported. Other sites use ordinary sign-in. Existing signed-in accounts are never silently switched. Exclude the site_connector_login query parameter from page caches.
+The browser returns to wpsupport.plainbase.fyi to verify the original session within 60 seconds. The signed exchange with api.plainbase.fyi reports the local account ID. A separate WordPress session lasts up to one hour. Revoke access in the service or disconnect to revoke sessions. Only the tested core login stack with a stock Twenty Twenty-Four or Twenty Twenty-Five theme and no unknown plugins is supported. Other sites use ordinary sign-in. Existing signed-in accounts are never silently switched. Exclude the site_connector_login query parameter from page caches.
 
 ## External services
 

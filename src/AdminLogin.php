@@ -3,7 +3,6 @@ namespace SiteConnector\Agent;
 
 final class AdminLogin
 {
-    private const ENABLED = 'site_connector_login_enabled';
     private const PREFIX = 'site_connector_login_session_';
     private const ROUTE = '/agent/v1/login/exchange';
     private const CALLBACK = 'https://wpsupport.plainbase.fyi/hub/wp-login/confirm';
@@ -24,19 +23,22 @@ final class AdminLogin
         return is_string($value) && preg_match('/^[a-f0-9]{64}$/D', $value);
     }
 
-    public static function enabled(array $id): bool
+    public static function connected(array $id): bool
     {
-        return ($id['status'] ?? '') === 'connected' && !empty($id['installation_id'])
-            && get_option(self::ENABLED) === $id['installation_id'];
+        $current = get_option('site_connector_v2_identity', []);
+        if (($current['status'] ?? '') !== 'connected' || ($id['status'] ?? '') !== 'connected') {
+            return false;
+        }
+        foreach (['installation_id', 'environment_id', 'site_id', 'urls'] as $key) {
+            if (empty($id[$key]) || ($current[$key] ?? null) !== $id[$key]) {
+                return false;
+            }
+        }
+        return true;
     }
 
-    public static function configure(array $id, bool $on): void
+    public static function revokeAll(): void
     {
-        if ($on && ($id['status'] ?? '') === 'connected') {
-            update_option(self::ENABLED, $id['installation_id'], false);
-            return;
-        }
-        delete_option(self::ENABLED);
         global $wpdb;
         $keys = $wpdb->get_col($wpdb->prepare("SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like(self::PREFIX).'%'));
         foreach ($keys as $key) {
@@ -162,7 +164,7 @@ final class AdminLogin
 
     public static function finish(array $id, string $attempt, string $state, string $secret): bool
     {
-        if (!self::enabled($id) || !self::hex($attempt) || !self::hex($secret) || !self::hex($state)
+        if (!self::connected($id) || !self::hex($attempt) || !self::hex($secret) || !self::hex($state)
             || !hash_equals(self::state($attempt,$secret),$state)) {
             return false;
         }
@@ -182,8 +184,7 @@ final class AdminLogin
             }
             wp_schedule_single_event(time()+3601,'site_connector_login_expire',[$ref]);
             $ack = self::exchange($id,$attempt,$state,'issued',$user->ID);
-            if ($reply['actor'] !== $ack['actor'] || !self::enabled($id) || !$manager->verify($token)
-                || (get_option('site_connector_v2_identity')['installation_id'] ?? '') !== $id['installation_id']) {
+            if ($reply['actor'] !== $ack['actor'] || !self::connected($id) || !$manager->verify($token)) {
                 throw new \RuntimeException();
             }
             $limit = static fn () => 3600;
@@ -231,7 +232,7 @@ JS;
         $step = $_GET['site_connector_login'] ?? '';
         $id = get_option('site_connector_v2_identity',[]);
         $attempt = $_POST['attempt'] ?? '';
-        if (is_ssl() && self::enabled($id) && in_array($step,['start','finish'],true)) {
+        if (is_ssl() && self::connected($id) && in_array($step,['start','finish'],true)) {
             if ($_SERVER['REQUEST_METHOD'] === 'GET') {
                 self::relay();
             }
@@ -260,7 +261,7 @@ JS;
             }
         }
         if (is_user_logged_in()) {
-            if (self::enabled($id) && get_current_user_id() === self::administrator()?->ID) {
+            if (self::connected($id) && get_current_user_id() === self::administrator()?->ID) {
                 wp_safe_redirect(admin_url().'#dashboard',303);
                 exit;
             }
