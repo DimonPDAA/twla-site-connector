@@ -53,7 +53,7 @@ final class ToolsPage
         ?>
         <div class="wrap">
             <h1>Site Connector</h1>
-            <?php SelfUpdater::render(); ?>
+            <?php Connection::render(); SelfUpdater::render(); ?>
             <h2><?php esc_html_e('File integrity', 'site-connector'); ?></h2>
             <p><?php echo esc_html(sprintf(__('Status: %1$s · Files scanned: %2$d · Skipped: %3$d', 'site-connector'), $scan['status'], $scan['scanned'] ?? 0, $scan['skipped'] ?? 0)); ?></p>
             <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">

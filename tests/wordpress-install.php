@@ -6,6 +6,7 @@ define('WP_INSTALLING',true);
 define('WP_HTTP_BLOCK_EXTERNAL',true);
 define('DISABLE_WP_CRON',true);
 define('FS_METHOD','direct');
+$_SERVER['HTTPS']='on';
 $_SERVER['HTTP_HOST']='example.com';
 $_SERVER['REQUEST_URI']='/wp-admin/';
 require '/var/www/html/wp-load.php';
@@ -22,6 +23,14 @@ $releaseDir = $argv[1] ?? throw new RuntimeException('Missing signed release dir
 $r=unzip_file($releaseDir.'/site-connector.zip',WP_PLUGIN_DIR);
 if($r!==true) throw new Exception($r->get_error_message());
 $file='site-connector/site-connector.php';
+$testPairing=($argv[2]??'')==='--pairing';
+if ($testPairing) {
+    // Only the unpacked disposable copy trusts the temporary fixture key.
+    $hubSeed=random_bytes(32);
+    $public=base64_encode(sodium_crypto_sign_publickey(sodium_crypto_sign_seed_keypair($hubSeed)));
+    $connection=WP_PLUGIN_DIR.'/site-connector/src/Connection.php';
+    file_put_contents($connection,preg_replace("/const PUBLIC_KEY = '[^']+';/","const PUBLIC_KEY = '".$public."';",file_get_contents($connection)));
+}
 wp_clean_plugins_cache();
 $r=activate_plugin($file);
 if(is_wp_error($r))throw new Exception($r->get_error_message());
@@ -39,4 +48,4 @@ echo json_encode(array_intersect_key($s,array_flip(['status','scanned','skipped'
 if ($s['status']!=='completed')throw new Exception('Scan incomplete');
 define('SITE_CONNECTOR_DISPOSABLE_TEST',true);
 
-require __DIR__.'/wordpress-update.php';
+require __DIR__.($testPairing?'/wordpress-pairing.php':'/wordpress-update.php');

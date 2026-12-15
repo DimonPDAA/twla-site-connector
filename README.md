@@ -1,8 +1,14 @@
-# Site Connector 0.1.0
+# Site Connector 0.2.0
 
-WordPress plugin for local inventory and read-only file integrity checks. Install the ZIP under Plugins → Add New → Upload Plugin. Open Tools → Site Connector as an administrator. Use Start scan and Continue scan to process bounded batches. A running scan blocks self-update until it finishes. This version has no remote management or automatic repairs.
+WordPress plugin for local inventory and read-only file integrity checks. Install the ZIP under Plugins → Add New → Upload Plugin. Open Tools → Site Connector as an administrator. Use Start scan and Continue scan to process bounded batches. A running scan blocks self-update until it finishes. No remote file changes or automatic repairs.
 
 Requires standalone WordPress 6.6+, PHP 8.1+ and the tokenizer extension for full scanning. Signed updates require Ed25519 verification via Sodium. The inventory reads local update caches and marks entries older than 12 hours as stale. A missing reference means unverified. A clean report does not guarantee absence of malicious files. The scanner starts from the WordPress directory and skips symlinks, unreadable files and files outside processing limits.
+
+## Connection
+
+Activation or the first request after upgrading registers this installation with https://api.plainbase.fyi via WP-Cron. Registration sends home and site URLs, installation UUID, public key and version. Use Tools → Site Connector to check status or retry manually. Requires HTTPS, PHP Sodium, normal REST routes and reachable WP-Cron. Multisite is unsupported. A changed URL causes a new request.
+
+An operator must approve a verified address before inventory is shared. The service then receives WordPress and PHP versions, installed plugins and themes and cached update status. Disconnect removes local trust and attempts to notify the service. Deactivation also disconnects. Reconnecting requires a new approval. Protect database backups because they contain the installation key.
 
 ## External services
 

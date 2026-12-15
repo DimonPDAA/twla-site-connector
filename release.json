@@ -9,6 +9,8 @@
         "src/Release.php",
         "src/SelfUpdater.php",
         "README.md",
-        "LICENSE"
+        "LICENSE",
+        "src/Connection.php",
+        "src/SignedMessage.php"
     ]
 }

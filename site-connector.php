@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Site Connector
- * Description: Local inventory and file integrity checks. Signed plugin updates.
- * Version: 0.1.0
+ * Description: Registers this site with api.plainbase.fyi on activation. Shares inventory only after approval.
+ * Version: 0.2.0
  * Requires at least: 6.6
  * Requires PHP: 8.1
  * Update URI: https://updates.plainbase.fyi/site-connector
@@ -26,6 +26,9 @@ if (is_multisite()) {
 require_once __DIR__.'/src/Release.php';
 require_once __DIR__.'/src/SelfUpdater.php';
 SelfUpdater::register();
+require_once __DIR__.'/src/SignedMessage.php';
+require_once __DIR__.'/src/Connection.php';
+Connection::boot(__FILE__);
 
 if (is_admin()) {
     require_once __DIR__.'/src/InventoryService.php';
