@@ -51,6 +51,7 @@ $call('connection', $pair + ['status' => 'connected'], 200);
 $assert($identity()['status'] === 'connected', 'Connection');
 $call('inventory', ['environment_id' => wp_generate_uuid4()] + $pair, 403);
 $assert(isset($call('inventory', $pair, 200)['inventory']['plugins']), 'Inventory');
+require __DIR__.'/wordpress-login.php';
 $call('connection', $pair + ['status' => 'revoked'], 200);
 $call('inventory', $pair, 403);
 Connection::activate();

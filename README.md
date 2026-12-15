@@ -1,4 +1,4 @@
-# Site Connector 0.2.0
+# Site Connector 0.3.0
 
 WordPress plugin for local inventory and read-only file integrity checks. Install the ZIP under Plugins → Add New → Upload Plugin. Open Tools → Site Connector as an administrator. Use Start scan and Continue scan to process bounded batches. A running scan blocks self-update until it finishes. No remote file changes or automatic repairs.
 
@@ -9,6 +9,12 @@ Requires standalone WordPress 6.6+, PHP 8.1+ and the tokenizer extension for ful
 Activation or the first request after upgrading registers this installation with https://api.plainbase.fyi via WP-Cron. Registration sends home and site URLs, installation UUID, public key and version. Use Tools → Site Connector to check status or retry manually. Requires HTTPS, PHP Sodium, normal REST routes and reachable WP-Cron. Multisite is unsupported. A changed URL causes a new request.
 
 An operator must approve a verified address before inventory is shared. The service then receives WordPress and PHP versions, installed plugins and themes and cached update status. Disconnect removes local trust and attempts to notify the service. Deactivation also disconnects. Reconnecting requires a new approval. Protect database backups because they contain the installation key.
+
+## One-click WP Admin
+
+Disabled by default. Only enable on a trusted, connected installation under Tools → Site Connector. Every staff member with access to the project and environment can then use the same administrator account. The first available administrator is selected by login priority (developer, Welcome, then lowest ID). No passwords are transmitted. For individual attribution use the service audit log. Do not enable where shared administrator accounts are forbidden.
+
+The browser returns to wpsupport.plainbase.fyi to verify the original session within 60 seconds. The signed exchange with api.plainbase.fyi reports the local account ID. A separate WordPress session lasts up to one hour. Disable the feature or disconnect to revoke sessions. Only the tested core login stack with a stock Twenty Twenty-Four or Twenty Twenty-Five theme and no unknown plugins is supported. Other sites use ordinary sign-in. Existing signed-in accounts are never silently switched. Exclude the site_connector_login query parameter from page caches.
 
 ## External services
 

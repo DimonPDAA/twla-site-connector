@@ -6,8 +6,8 @@ final class Connection
 {
     private const KEY = 'site_connector_v2_identity';
     private const CRON = 'site_connector_v2_register';
-    private const HUB = 'https://api.plainbase.fyi';
-    private const PUBLIC_KEY = 'rpDPFI4OROPPNssNNov0UEXXBjfKMml3GVEX6sOlb+0=';
+    public const HUB = 'https://api.plainbase.fyi';
+    public const PUBLIC_KEY = 'rpDPFI4OROPPNssNNov0UEXXBjfKMml3GVEX6sOlb+0=';
     private const REGISTER = '/agent/v1/registrations';
 
     private static ?\WeakMap $verified = null;
@@ -25,7 +25,7 @@ final class Connection
         add_action(self::CRON, [self::class, 'send']);
         add_action('admin_post_site_connector_v2_manage', [self::class, 'manage']);
         add_action('rest_api_init', static function () {
-            foreach (['challenge','connection','inventory'] as $op) {
+            foreach (['challenge','connection','inventory','login/revoke'] as $op) {
                 register_rest_route('site-connector/v2', '/'.$op, [
                     'methods' => 'POST', 'permission_callback' => [self::class,'authenticate'],
                     'callback' => [self::class,'receive'],
@@ -52,7 +52,11 @@ final class Connection
 
     public static function activate(): void
     {
+        if (get_option('site_connector_login_enabled')) {
+            AdminLogin::configure([], false);
+        }
         if (!function_exists('sodium_crypto_sign_seed_keypair') || !self::urls()) {
+            AdminLogin::configure([], false);
             update_option(self::KEY, ['status' => 'incompatible'], false);
             return;
         }
@@ -81,6 +85,7 @@ final class Connection
             return;
         }
         if (!self::urls()) {
+            AdminLogin::configure([], false);
             update_option(self::KEY, ['status' => 'incompatible'], false);
             return;
         }
@@ -175,6 +180,7 @@ final class Connection
             if (!self::replace($before, ['status' => $status])) {
                 return;
             }
+            AdminLogin::configure([], false);
             wp_clear_scheduled_hook(self::CRON);
             return;
         }
@@ -200,6 +206,7 @@ final class Connection
     public static function disconnect(): void
     {
         $id = get_option(self::KEY);
+        AdminLogin::configure([], false);
         update_option(self::KEY, ['status' => 'disconnected'], false);
         wp_clear_scheduled_hook(self::CRON);
         if (!empty($id['seed']) && $id['urls'] === self::urls()) {
@@ -261,8 +268,15 @@ final class Connection
             if ($id['status'] !== 'connected' || $id['environment_id'] !== $data['environment_id'] || $id['site_id'] !== $data['site_id']) {
                 return new \WP_Error('site_connector_unpaired', 'Not connected.', ['status' => 403]);
             }
-            require_once __DIR__.'/InventoryService.php';
-            $result['inventory'] = InventoryService::collect();
+            if ($route === '/site-connector/v2/login/revoke') {
+                if (!is_string($data['reference'] ?? null) || !AdminLogin::revoke($data['reference'])) {
+                    return new \WP_Error('site_connector_revoke', 'Unable to confirm revocation.', ['status' => 409]);
+                }
+                $result['reference'] = $data['reference'];
+            } else {
+                require_once __DIR__.'/InventoryService.php';
+                $result['inventory'] = InventoryService::collect();
+            }
             $result['environment_id'] = $id['environment_id'];
         }
         $response = rest_ensure_response(SignedMessage::sign($route, $result, base64_decode($id['seed']), $nonce));
@@ -278,6 +292,8 @@ final class Connection
         check_admin_referer('site_connector_v2_manage');
         if (($_POST['operation'] ?? '') === 'disconnect') {
             self::disconnect();
+        } elseif (in_array($_POST['operation'] ?? '', ['enable_login','disable_login'], true)) {
+            AdminLogin::configure(get_option(self::KEY, []), $_POST['operation'] === 'enable_login');
         } elseif (($_POST['operation'] ?? '') === 'retry') {
             if (empty(get_option(self::KEY)['seed'])) {
                 self::activate();
@@ -305,6 +321,15 @@ final class Connection
         echo '<button class="button" name="operation" value="retry">'.(empty($id['seed']) ? 'Connect' : 'Retry connection').'</button>';
         if (!empty($id['seed'])) {
             echo ' <button class="button" name="operation" value="disconnect">Disconnect</button>';
+        }
+        if (($id['status'] ?? '') === 'connected') {
+            $enabled = AdminLogin::enabled($id);
+            echo '<h3>One-click WP Admin</h3>';
+            echo '<p>All staff with access to this project and environment can sign in as a WordPress administrator for up to one hour. Priority is developer, Welcome, then the oldest administrator by ID. Disabling this option ends these sessions.</p>';
+            if (!AdminLogin::compatible()) {
+                echo '<p>Compatibility with the current login protections is unconfirmed. Standard WordPress sign-in will be used.</p>';
+            }
+            echo '<button class="button" name="operation" value="'.($enabled ? 'disable_login' : 'enable_login').'">'.($enabled ? 'Disable one-click login' : 'Enable one-click login').'</button>';
         }
         echo '</form>';
     }

@@ -11,6 +11,7 @@
         "README.md",
         "LICENSE",
         "src/Connection.php",
+        "src/AdminLogin.php",
         "src/SignedMessage.php"
     ]
 }
