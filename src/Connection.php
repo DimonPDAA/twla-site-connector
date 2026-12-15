@@ -319,7 +319,7 @@ final class Connection
     {
         $id = get_option(self::KEY, []);
         echo '<h2>Connection</h2><p>'.esc_html(self::HUB.' · '.($id['status'] ?? 'unpaired')).'</p>';
-        echo '<p>Registration sends this installation ID, public key, site addresses and plugin version. Approval allows environment editors to update plugins without checking backups, shares inventory and allows authorized project staff to open WP Admin.</p>';
+        echo '<p>Registration sends this installation ID, public key, site addresses and plugin version. Approval allows environment editors to update selected plugins in sequence without checking backups, shares inventory and allows authorized project staff to open WP Admin.</p>';
         if (!empty($id['last'])) {
             echo '<p>Last contact: '.esc_html(wp_date('Y-m-d H:i T', $id['last'])).'</p>';
         }

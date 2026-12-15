@@ -34,7 +34,7 @@ final class PluginUpdate
             if ((get_option('site_connector_v2_scan', [])['status'] ?? '') === 'running') {
                 return 'busy';
             }
-            if (!wp_is_file_mod_allowed('plugin') || get_filesystem_method([], WP_PLUGIN_DIR) !== 'direct' || !WP_Filesystem()) {
+            if (wp_is_recovery_mode() || !wp_is_file_mod_allowed('plugin') || get_filesystem_method([], WP_PLUGIN_DIR) !== 'direct' || !WP_Filesystem()) {
                 return 'blocked';
             }
             wp_clean_plugins_cache();
@@ -52,6 +52,11 @@ final class PluginUpdate
                 || !is_php_version_compatible($offer->requires_php ?? '')
                 || !is_wp_version_compatible($offer->requires ?? '')) {
                 return 'blocked';
+            }
+            // Recheck after contacting the update provider. A local admin may have changed the site.
+            wp_clean_plugins_cache(false);
+            if ((get_plugins()[$file]['Version'] ?? null) !== $data['from'] || is_plugin_active($file) !== $data['active']) {
+                return 'changed';
             }
             // Pin the exact offer across the upgrader's second transient read.
             $pin = static function ($updates) use ($file, $offer) {

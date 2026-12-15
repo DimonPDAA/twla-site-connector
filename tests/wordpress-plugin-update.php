@@ -36,6 +36,8 @@
         }
         $plan = ['plugin_file'=>$file,'from'=>'1.0','to'=>'2.0','active'=>$active,'expires'=>time()+300];
         $assert($send(['job_id'=>wp_generate_uuid4(),'to'=>'3.0']+$plan) === 'changed', 'Stale offer');
+        $assert($send(['job_id'=>wp_generate_uuid4(),'active'=>!$active]+$plan) === 'changed', 'Activation changed');
+        $assert($send(['job_id'=>wp_generate_uuid4(),'expires'=>time()-1]+$plan) === 'invalid', 'Expired step');
         $job = ['job_id'=>wp_generate_uuid4()]+$plan;
         $result = $send($job);
         $assert($result === 'updated', 'Upgrade result '.$result);
