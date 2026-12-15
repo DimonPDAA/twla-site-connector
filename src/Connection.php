@@ -14,6 +14,11 @@ final class Connection
 
     public static function boot(string $file): void
     {
+        add_action('site_connector_v2_expire_update', static function ($id) {
+            if (is_string($id) && wp_is_uuid($id, 4)) {
+                delete_option('site_connector_v2_update_'.$id);
+            }
+        });
         add_action('site_connector_v2_expire_nonce', static function ($nonce) {
             if (is_string($nonce) && preg_match('/^[a-f0-9]{48}$/D', $nonce)) {
                 delete_option('site_connector_v2_nonce_'.$nonce);
@@ -25,7 +30,7 @@ final class Connection
         add_action(self::CRON, [self::class, 'send']);
         add_action('admin_post_site_connector_v2_manage', [self::class, 'manage']);
         add_action('rest_api_init', static function () {
-            foreach (['challenge','connection','inventory','login/revoke','jobs/scan'] as $op) {
+            foreach (['challenge','connection','inventory','login/revoke','jobs/scan','jobs/plugin-update'] as $op) {
                 register_rest_route('site-connector/v2', '/'.$op, [
                     'methods' => 'POST', 'permission_callback' => [self::class,'authenticate'],
                     'callback' => [self::class,'receive'],
@@ -265,7 +270,11 @@ final class Connection
             if ($id['status'] !== 'connected' || $id['environment_id'] !== $data['environment_id'] || $id['site_id'] !== $data['site_id']) {
                 return new \WP_Error('site_connector_unpaired', 'Not connected.', ['status' => 403]);
             }
-            if ($route === '/site-connector/v2/jobs/scan') {
+            if ($route === '/site-connector/v2/jobs/plugin-update') {
+                require_once __DIR__.'/PluginUpdate.php';
+                $result['job_id'] = $data['job_id'] ?? null;
+                $result['outcome'] = PluginUpdate::run($data);
+            } elseif ($route === '/site-connector/v2/jobs/scan') {
                 require_once __DIR__.'/IntegrityScanner.php';
                 $scan = IntegrityScanner::remote($data);
                 if (is_wp_error($scan)) {
@@ -310,7 +319,7 @@ final class Connection
     {
         $id = get_option(self::KEY, []);
         echo '<h2>Connection</h2><p>'.esc_html(self::HUB.' · '.($id['status'] ?? 'unpaired')).'</p>';
-        echo '<p>Registration sends this installation ID, public key, site addresses and plugin version. Approval shares inventory and allows authorized project staff to open WP Admin.</p>';
+        echo '<p>Registration sends this installation ID, public key, site addresses and plugin version. Approval allows environment editors to update plugins without checking backups, shares inventory and allows authorized project staff to open WP Admin.</p>';
         if (!empty($id['last'])) {
             echo '<p>Last contact: '.esc_html(wp_date('Y-m-d H:i T', $id['last'])).'</p>';
         }

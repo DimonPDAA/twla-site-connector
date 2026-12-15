@@ -3,6 +3,7 @@
     "main_file": "site-connector.php",
     "files": [
         "site-connector.php",
+        "src/PluginUpdate.php",
         "src/ToolsPage.php",
         "src/InventoryService.php",
         "src/IntegrityScanner.php",

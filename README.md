@@ -1,6 +1,6 @@
-# Site Connector 0.4.0
+# Site Connector 0.5.0
 
-WordPress plugin for local inventory and read-only file integrity checks. Install the ZIP under Plugins → Add New → Upload Plugin. Open Tools → Site Connector as an administrator. Use Start scan and Continue scan to process bounded batches. A running scan blocks self-update until it finishes. No remote file changes or automatic repairs.
+WordPress plugin for local inventory and read-only file integrity checks. Install the ZIP under Plugins → Add New → Upload Plugin. Open Tools → Site Connector as an administrator. Use Start scan and Continue scan to process bounded batches. A running scan blocks self-update until it finishes. Authorized environment editors can confirm a single plugin update from Hub without a verified backup. WordPress supplies the package. Site Connector itself uses its separate signed updater.
 
 Requires standalone WordPress 6.6+, PHP 8.1+ and the tokenizer extension for full scanning. Signed updates require Ed25519 verification via Sodium. The inventory reads local update caches and marks entries older than 12 hours as stale. A missing reference means unverified. A clean report does not guarantee absence of malicious files. The scanner starts from the WordPress directory and skips symlinks, unreadable files and files outside processing limits.
 

@@ -51,6 +51,7 @@ $call('connection', $pair + ['status' => 'connected'], 200);
 $assert($identity()['status'] === 'connected', 'Connection');
 $call('inventory', ['environment_id' => wp_generate_uuid4()] + $pair, 403);
 $assert(isset($call('inventory', $pair, 200)['inventory']['plugins']), 'Inventory');
+require __DIR__.'/wordpress-plugin-update.php';
 $job = $pair + ['job_id'=>wp_generate_uuid4(),'step'=>0,'expires'=>time()+3600];
 $start = $call('jobs/scan', $job, 200)['scan'];
 $assert($start['id'] === $job['job_id'], 'Remote start');
