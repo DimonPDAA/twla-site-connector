@@ -11,6 +11,7 @@ final class InventoryService
         $plugins = get_site_transient( 'update_plugins' );
         $themes  = get_site_transient( 'update_themes' );
         $core    = get_site_transient( 'update_core' );
+        $automatic = (array) get_site_option('auto_update_plugins', []);
         $updates = array();
         foreach ( get_plugins() as $file => $plugin ) {
             $updates[] = array(
@@ -19,6 +20,7 @@ final class InventoryService
                 'name'      => $plugin['Name'],
                 'version'   => $plugin['Version'],
                 'active'    => is_plugin_active( $file ),
+                'auto_update' => in_array($file, $automatic, true),
                 'available' => $plugins->response[ $file ]->new_version ?? null,
             );
         }
