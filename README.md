@@ -1,4 +1,4 @@
-# Site Connector 0.3.1
+# Site Connector 0.4.0
 
 WordPress plugin for local inventory and read-only file integrity checks. Install the ZIP under Plugins → Add New → Upload Plugin. Open Tools → Site Connector as an administrator. Use Start scan and Continue scan to process bounded batches. A running scan blocks self-update until it finishes. No remote file changes or automatic repairs.
 
@@ -27,3 +27,5 @@ WordPress checks [release metadata](https://updates.plainbase.fyi/site-connector
 Run php tests/code-signals.php, php tests/inventory.php and php tools/build-release.php --preview with PHP CLI and ext-zip. See docs/releasing.md in the source repository for signing and verification.
 
 License: GPL-2.0-or-later.
+
+Approved sites support read-only integrity scans started and advanced by the Hub queue. The site verifies signed requests and persists a checkpoint for each batch.

@@ -11,7 +11,7 @@ final class IntegrityScanner
         return self::summary(get_option('site_connector_v2_scan', ['status' => 'idle']));
     }
 
-    public static function start()
+    public static function start($job = null, $expires = null)
     {
         $existing = get_option('site_connector_v2_scan', []);
         if (($existing['status'] ?? '') === 'running') {
@@ -26,7 +26,7 @@ final class IntegrityScanner
         $plugins = get_plugins();
         $checksums = get_core_checksums(get_bloginfo('version'), get_locale());
         $state = [
-            'id' => wp_generate_uuid4(), 'status' => 'running', 'started' => time(),
+            'id' => $job ?? wp_generate_uuid4(), 'remote_expires' => $expires, 'status' => 'running', 'started' => time(),
             'finished' => null, 'scanned' => 0, 'skipped' => 0, 'findings' => [],
             'truncated' => false, 'errors' => [], 'plugins_verified' => 0, 'plugins_pending' => $plugins, 'plugins_total' => count($plugins), 'batches_processed' => 0, 'stack' => [['', 0]],
             'expected' => is_array($checksums) ? array_filter($checksums, static function ($path) { return strpos($path, 'wp-content/') !== 0; }, ARRAY_FILTER_USE_KEY) : [], 'seen' => [],
@@ -47,6 +47,41 @@ final class IntegrityScanner
         }
         update_option('site_connector_v2_scan', $state, false);
         return self::summary($state);
+    }
+
+    public static function remote(array $data)
+    {
+        $job = $data['job_id'] ?? '';
+        $step = $data['step'] ?? null;
+        $expires = $data['expires'] ?? null;
+        if (!is_string($job) || !wp_is_uuid($job, 4) || !is_int($step) || $step < 0 || !is_int($expires)
+            || $expires <= time() || $expires > time()+86460 || !function_exists('token_get_all')) {
+            return new \WP_Error('invalid_scan', 'Invalid or expired scan request.', ['status'=>422]);
+        }
+        require_once ABSPATH.'wp-admin/includes/class-wp-upgrader.php';
+        $lock = 'site_connector_v2_maintenance';
+        if (!\WP_Upgrader::create_lock($lock, 300)) {
+            return new \WP_Error('scan_busy', 'Scanner busy.', ['status'=>409]);
+        }
+        try {
+            $s = get_option('site_connector_v2_scan', []);
+            if (($s['id'] ?? '') !== $job) {
+                if ($step !== 0 || (($s['status'] ?? '') === 'running' && ($s['remote_expires'] ?? PHP_INT_MAX) > time())) {
+                    return new \WP_Error('scan_conflict', 'Another scan owns the checkpoint.', ['status'=>409]);
+                }
+                if (($s['status'] ?? '') === 'running') {
+                    $s['status'] = 'expired';
+                    update_option('site_connector_v2_scan', $s, false);
+                }
+                return self::start($job, $expires);
+            }
+            if ($s['remote_expires'] !== $expires || $step > $s['batches_processed']+1) {
+                return new \WP_Error('scan_conflict', 'Unexpected scan step.', ['status'=>409]);
+            }
+            return $step > $s['batches_processed'] && $s['status'] === 'running' ? self::step() : self::summary($s);
+        } finally {
+            \WP_Upgrader::release_lock($lock);
+        }
     }
 
     private static function finding(&$state, $path, $reason, $details = [])

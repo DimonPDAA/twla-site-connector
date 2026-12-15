@@ -30,13 +30,22 @@ final class ToolsPage
             wp_die('Scanner busy', '', ['response' => 409]);
         }
         try {
+            $checkpoint = get_option('site_connector_v2_scan', []);
+            if (($checkpoint['status'] ?? '') === 'running' && ($checkpoint['remote_expires'] ?? 0) > time()) {
+                throw new \RuntimeException('Hub is running this scan.');
+            }
             if ($operation === 'start') {
                 IntegrityScanner::start();
             } elseif (IntegrityScanner::status()['status'] === 'running') {
                 IntegrityScanner::step();
             }
+        } catch (\RuntimeException $error) {
+            $busy = true;
         } finally {
             \WP_Upgrader::release_lock($lock);
+        }
+        if (!empty($busy)) {
+            wp_die('Scan in progress. Retry later.', '', ['response'=>409]);
         }
         wp_safe_redirect(admin_url('tools.php?page=site-connector'), 303);
         exit;

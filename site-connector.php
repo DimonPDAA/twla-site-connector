@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Site Connector
  * Description: Registers this site with api.plainbase.fyi on activation. Approval enables inventory and one-click administrator access for authorized project staff.
- * Version: 0.3.1
+ * Version: 0.4.0
  * Requires at least: 6.6
  * Requires PHP: 8.1
  * Update URI: https://updates.plainbase.fyi/site-connector

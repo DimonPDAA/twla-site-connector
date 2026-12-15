@@ -25,7 +25,7 @@ final class Connection
         add_action(self::CRON, [self::class, 'send']);
         add_action('admin_post_site_connector_v2_manage', [self::class, 'manage']);
         add_action('rest_api_init', static function () {
-            foreach (['challenge','connection','inventory','login/revoke'] as $op) {
+            foreach (['challenge','connection','inventory','login/revoke','jobs/scan'] as $op) {
                 register_rest_route('site-connector/v2', '/'.$op, [
                     'methods' => 'POST', 'permission_callback' => [self::class,'authenticate'],
                     'callback' => [self::class,'receive'],
@@ -265,7 +265,14 @@ final class Connection
             if ($id['status'] !== 'connected' || $id['environment_id'] !== $data['environment_id'] || $id['site_id'] !== $data['site_id']) {
                 return new \WP_Error('site_connector_unpaired', 'Not connected.', ['status' => 403]);
             }
-            if ($route === '/site-connector/v2/login/revoke') {
+            if ($route === '/site-connector/v2/jobs/scan') {
+                require_once __DIR__.'/IntegrityScanner.php';
+                $scan = IntegrityScanner::remote($data);
+                if (is_wp_error($scan)) {
+                    return $scan;
+                }
+                $result['scan'] = $scan;
+            } elseif ($route === '/site-connector/v2/login/revoke') {
                 if (!is_string($data['reference'] ?? null) || !AdminLogin::revoke($data['reference'])) {
                     return new \WP_Error('site_connector_revoke', 'Unable to confirm revocation.', ['status' => 409]);
                 }
