@@ -12,6 +12,22 @@ ob_start();
 $ui = ob_get_clean();
 $assert(!str_contains($ui,'enable_login') && !str_contains($ui,'disable_login'),'No local toggle');
 $assert(AdminLogin::compatible(),'Core WordPress auth stack');
+$extraPlugin = static fn ($plugins) => array_merge($plugins, ['migration/migration.php']);
+$customTheme = static fn () => 'agency-child';
+add_filter('option_active_plugins', $extraPlugin);
+add_filter('stylesheet', $customTheme);
+try {
+    $assert(AdminLogin::compatible(), 'Unrelated plugin and child theme allowed');
+    add_filter('wp_authenticate_user', '__return_false');
+    try {
+        $assert(!AdminLogin::compatible(), 'Authentication requirements still apply');
+    } finally {
+        remove_filter('wp_authenticate_user', '__return_false');
+    }
+} finally {
+    remove_filter('stylesheet', $customTheme);
+    remove_filter('option_active_plugins', $extraPlugin);
+}
 $assert(AdminLogin::administrator()->ID === $admin['user_id'],'Oldest administrator');
 $welcome = wp_insert_user(['user_login'=>'Welcome','user_pass'=>wp_generate_password(),'role'=>'administrator']);
 $dev = wp_insert_user(['user_login'=>'developer','user_pass'=>wp_generate_password(),'role'=>'subscriber']);

@@ -41,11 +41,8 @@ final class AdminLogin
 
     public static function compatible(): bool
     {
-        // Only the tested core login stack. Unknown enforcement must run through wp-login.php.
-        if (!is_ssl() || is_multisite() || !function_exists('sodium_crypto_secretbox')
-            || array_diff(get_option('active_plugins', []), ['site-connector/site-connector.php','hello.php','akismet/akismet.php'])
-            || glob(WPMU_PLUGIN_DIR.'/*.php') || get_stylesheet() !== get_template()
-            || !in_array(get_template(), ['twentytwentyfour','twentytwentyfive'], true)) {
+        // Check the loaded login handlers, regardless of plugin or theme names.
+        if (!is_ssl() || is_multisite() || !function_exists('sodium_crypto_secretbox')) {
             return false;
         }
         $hooks = [
