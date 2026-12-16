@@ -52,16 +52,7 @@ final class AdminLogin
             'wp_authenticate_user' => [], 'wp_login' => [], 'wp_login_errors' => [],
             'session_token_manager' => [], 'send_auth_cookies' => [], 'wp_authenticate' => [],
         ];
-        foreach ($hooks as $tag => $allowed) {
-            foreach (($GLOBALS['wp_filter'][$tag]->callbacks ?? []) as $group) {
-                foreach ($group as $callback) {
-                    if (!in_array($callback['function'], $allowed, true)) {
-                        return false;
-                    }
-                }
-            }
-        }
-        return true;
+        return WordfenceLogin::compatible($hooks);
     }
 
     public static function administrator(): ?\WP_User
@@ -181,6 +172,10 @@ final class AdminLogin
         }
         $reply = self::exchange($id,$attempt,$state,'exchange');
         if (!self::connected($id)) {
+            return false;
+        }
+        if (!WordfenceLogin::allows($user)) {
+            self::exchange($id,$attempt,$state,'denied');
             return false;
         }
         $ref = $reply['reference'];

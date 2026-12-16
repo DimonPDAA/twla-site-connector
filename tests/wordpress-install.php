@@ -23,7 +23,8 @@ $releaseDir = $argv[1] ?? throw new RuntimeException('Missing signed release dir
 $r=unzip_file($releaseDir.'/site-connector.zip',WP_PLUGIN_DIR);
 if($r!==true) throw new Exception($r->get_error_message());
 $file='site-connector/site-connector.php';
-$testPairing=($argv[2]??'')==='--pairing';
+$testWordfence=($argv[2]??'')==='--wordfence';
+$testPairing=$testWordfence || ($argv[2]??'')==='--pairing';
 if ($testPairing) {
     // Only the unpacked disposable copy trusts the temporary fixture key.
     $hubSeed=random_bytes(32);
@@ -48,4 +49,17 @@ echo json_encode(array_intersect_key($s,array_flip(['status','scanned','skipped'
 if ($s['status']!=='completed')throw new Exception('Scan incomplete');
 define('SITE_CONNECTOR_DISPOSABLE_TEST',true);
 
+if ($testWordfence) {
+    $result = unzip_file('/preview/dist/wordfence.9.2.1.zip', WP_PLUGIN_DIR);
+    if ($result !== true) throw new RuntimeException('Missing Wordfence fixture');
+    wp_clean_plugins_cache();
+    if (is_wp_error(activate_plugin('wordfence/wordfence.php'))) throw new RuntimeException('Wordfence activation');
+    $identity = get_option('site_connector_v2_identity');
+    $identity['environment_id'] = wp_generate_uuid4();
+    $identity['site_id'] = wp_generate_uuid4();
+    $identity['status'] = 'connected';
+    update_option('site_connector_v2_identity', $identity, false);
+    file_put_contents('/tmp/sc-disposable-hub', $hubSeed);
+    exit;
+}
 require __DIR__.($testPairing?'/wordpress-pairing.php':'/wordpress-update.php');

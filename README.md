@@ -1,4 +1,6 @@
-# Site Connector 0.9.1
+# Site Connector 0.9.2
+
+Version 0.9.2 adds delegated login for Wordfence 9.2.1. Additional authentication, CAPTCHA, unrecognized handlers or unsupported Wordfence versions require ordinary WordPress sign-in.
 
 Version 0.9.1 checks login handlers independently of plugin and theme names.
 

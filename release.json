@@ -15,6 +15,7 @@
         "README.md",
         "LICENSE",
         "src/Connection.php",
+        "src/WordfenceLogin.php",
         "src/AdminLogin.php",
         "src/SignedMessage.php"
     ]
