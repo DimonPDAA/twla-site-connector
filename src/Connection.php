@@ -208,8 +208,8 @@ final class Connection
     public static function disconnect(): void
     {
         $id = get_option(self::KEY);
-        AdminLogin::revokeAll();
         update_option(self::KEY, ['status' => 'disconnected'], false);
+        AdminLogin::revokeAll();
         wp_clear_scheduled_hook(self::CRON);
         if (!empty($id['seed']) && $id['urls'] === self::urls()) {
             try {
@@ -217,6 +217,28 @@ final class Connection
             } catch (\Throwable $e) { /* Local revocation takes priority. */
             }
         }
+    }
+
+    public static function stillConnected(array $plan): bool
+    {
+        return self::connectedTo($plan) && time() < $plan['expires'];
+    }
+
+    public static function connectedTo(array $target): bool
+    {
+        // A remote call may outlive the binding cached at the start of this request.
+        wp_cache_delete(self::KEY, 'options');
+        $id = get_option(self::KEY);
+        if (($id['status'] ?? null) !== 'connected' || ($id['urls'] ?? null) !== self::urls()) {
+            return false;
+        }
+        foreach (['installation_id', 'site_id', 'environment_id'] as $key) {
+            if (empty($target[$key]) || $target[$key] !== ($id[$key] ?? null)) {
+                return false;
+            }
+        }
+        return (!isset($target['urls']) || $target['urls'] === $id['urls'])
+            && (!isset($target['seed']) || $target['seed'] === ($id['seed'] ?? null));
     }
 
     public static function authenticate($request)
@@ -326,7 +348,7 @@ final class Connection
     {
         $id = get_option(self::KEY, []);
         echo '<h2>Connection</h2><p>'.esc_html(self::HUB.' · '.($id['status'] ?? 'unpaired')).'</p>';
-        echo '<p>Registration sends this installation ID, public key, site addresses and plugin version. Approval allows environment editors to install, activate, deactivate, delete inactive plugins and run updates without checking backups, shares inventory and allows authorized project staff to open WP Admin.</p>';
+        echo '<p>Registration sends this installation ID, public key, site addresses and plugin version. Approval allows environment editors to install, activate, deactivate, delete inactive plugins and run plugin, theme and WordPress core updates without checking backups, shares inventory and allows authorized project staff to open WP Admin.</p>';
         if (!empty($id['last'])) {
             echo '<p>Last contact: '.esc_html(wp_date('Y-m-d H:i T', $id['last'])).'</p>';
         }

@@ -25,16 +25,9 @@ final class AdminLogin
 
     public static function connected(array $id): bool
     {
-        $current = get_option('site_connector_v2_identity', []);
-        if (($current['status'] ?? '') !== 'connected' || ($id['status'] ?? '') !== 'connected') {
-            return false;
-        }
-        foreach (['installation_id', 'environment_id', 'site_id', 'urls'] as $key) {
-            if (empty($id[$key]) || ($current[$key] ?? null) !== $id[$key]) {
-                return false;
-            }
-        }
-        return true;
+        return ($id['status'] ?? null) === 'connected'
+            && !empty($id['urls']) && !empty($id['seed'])
+            && Connection::connectedTo($id);
     }
 
     public static function revokeAll(): void
@@ -136,7 +129,7 @@ final class AdminLogin
         if (!$box) {
             return true;
         }
-        if (!function_exists('sodium_crypto_secretbox_open')) {
+        if (!is_string($box) || !function_exists('sodium_crypto_secretbox_open')) {
             return false;
         }
         $raw = base64_decode($box, true);
@@ -153,8 +146,25 @@ final class AdminLogin
         if ($manager->verify($token)) {
             return false;
         }
-        delete_option($option);
+        self::forget($ref);
         return true;
+    }
+
+    private static function forget(string $ref): void
+    {
+        delete_option(self::PREFIX.$ref);
+        wp_clear_scheduled_hook('site_connector_login_expire', [$ref]);
+    }
+
+    private static function setCookie(int $userId, string $token): void
+    {
+        $limit = static fn () => 3600;
+        add_filter('auth_cookie_expiration', $limit, PHP_INT_MAX);
+        try {
+            wp_set_auth_cookie($userId, false, true, $token);
+        } finally {
+            remove_filter('auth_cookie_expiration', $limit, PHP_INT_MAX);
+        }
     }
 
     public static function state(string $attempt, string $secret): string
@@ -173,8 +183,12 @@ final class AdminLogin
             return false;
         }
         $reply = self::exchange($id,$attempt,$state,'exchange');
+        if (!self::connected($id)) {
+            return false;
+        }
         $ref = $reply['reference'];
         $manager = \WP_Session_Tokens::get_instance($user->ID);
+        $registered = false;
         $token = $manager->create(time()+3600);
         try {
             $iv = random_bytes(24);
@@ -182,20 +196,24 @@ final class AdminLogin
             if (!add_option(self::PREFIX.$ref,$box,'',false)) {
                 throw new \RuntimeException();
             }
+            $registered = true;
             wp_schedule_single_event(time()+3601,'site_connector_login_expire',[$ref]);
             $ack = self::exchange($id,$attempt,$state,'issued',$user->ID);
             if ($reply['actor'] !== $ack['actor'] || !self::connected($id) || !$manager->verify($token)) {
                 throw new \RuntimeException();
             }
-            $limit = static fn () => 3600;
-            add_filter('auth_cookie_expiration',$limit,PHP_INT_MAX);
-            wp_set_auth_cookie($user->ID,false,true,$token);
-            remove_filter('auth_cookie_expiration',$limit,PHP_INT_MAX);
+            self::setCookie($user->ID, $token);
             wp_set_current_user($user->ID);
             do_action('wp_login',$user->user_login,$user);
             return true;
         } catch (\Throwable $e) {
             $manager->destroy($token);
+            if ($registered && !$manager->verify($token)) {
+                self::forget($ref);
+            }
+            if (get_current_user_id() === $user->ID) {
+                wp_set_current_user(0);
+            }
             throw $e;
         }
     }

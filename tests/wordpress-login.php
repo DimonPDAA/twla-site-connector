@@ -38,6 +38,44 @@ add_filter('pre_http_request',static function($pre,$args,$url) use ($hubSeed,$ba
 $manager=WP_Session_Tokens::get_instance($dev);
 $ordinary=$manager->create(time()+86400);
 add_action('set_auth_cookie',static function($cookie,$expire,$expiration,$uid,$scheme,$token)use(&$issued){$issued=$token;},10,6);
+$assert(!AdminLogin::connected(['seed'=>base64_encode(random_bytes(32))] + $id),'Changed key denied');
+$interrupted = bin2hex(random_bytes(32));
+$disconnect = static function ($response, $args, $url) use ($id) {
+    if ($url === 'https://api.plainbase.fyi/agent/v1/login/exchange') {
+        update_option('site_connector_v2_identity', ['status'=>'revoked'], false);
+        // Simulate a separate request still holding the old identity in its cache.
+        wp_cache_set('site_connector_v2_identity', $id, 'options');
+    }
+    return $response;
+};
+add_filter('pre_http_request', $disconnect, 20, 3);
+try {
+    $assert(!AdminLogin::finish($id, $interrupted, AdminLogin::state($interrupted, $secret), $secret), 'Revoked during exchange');
+    $assert(!isset($seen[hash('sha256', $interrupted)]['issued']), 'No issuance after disconnect');
+} finally {
+    remove_filter('pre_http_request', $disconnect, 20);
+    wp_cache_delete('site_connector_v2_identity', 'options');
+    update_option('site_connector_v2_identity', $id, false);
+}
+
+$failed = bin2hex(random_bytes(32));
+$failedRef = hash('sha256', $failed);
+$failCookie = static function () { throw new RuntimeException('Cookie failure'); };
+$previousFilter = has_filter('auth_cookie_expiration');
+add_action('set_auth_cookie', $failCookie, 20);
+try {
+    AdminLogin::finish($id, $failed, AdminLogin::state($failed, $secret), $secret);
+    $assert(false, 'Cookie failure ignored');
+} catch (RuntimeException $e) {
+    if ($e->getMessage() !== 'Cookie failure') throw $e;
+} finally {
+    remove_action('set_auth_cookie', $failCookie, 20);
+}
+$assert(!$manager->verify($issued) && $manager->verify($ordinary), 'Only failed session removed');
+$assert(!get_option('site_connector_login_session_'.$failedRef), 'No failed session record');
+$assert(!wp_next_scheduled('site_connector_login_expire', [$failedRef]), 'No failed session event');
+$assert(has_filter('auth_cookie_expiration') === $previousFilter && !is_user_logged_in(), 'Login state restored');
+
 $assert(AdminLogin::finish($id,$attempt,$state,$secret) && get_current_user_id()===$dev,'Hub session issued');
 $assert($manager->verify($issued) && $manager->get($issued)['expiration'] <= time()+3600,'One hour cap');
 wp_set_current_user(0);

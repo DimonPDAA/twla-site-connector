@@ -44,7 +44,7 @@ $set = static function ($v) use ($before,$target,$version) {
 };
 $set('99.0.0');
 $check(is_wp_error($download($meta['url'])), 'Downgrade rejected');
-$set('0.7.0');
+$set('0.8.0');
 foreach (['signature','redirect','corrupt'] as $mode) {
     $check(is_wp_error($download($meta['url'])), 'Blocked '.$mode);
 }
@@ -70,4 +70,4 @@ if (is_wp_error($r)) throw new RuntimeException($r->get_error_message());
 $check((bool)$r, 'Installer result');
 $check(file_get_contents($target)===$before, 'Updated file bytes');
 $check(is_plugin_active($file), 'Activation preserved');
-echo "WordPress updater passed 0.7.0 header fixture -> $version, denial cases and plugin isolation\n";
+echo "WordPress updater passed 0.8.0 header fixture -> $version, denial cases and plugin isolation\n";

@@ -28,6 +28,8 @@
     add_filter('pre_http_request', $api, PHP_INT_MAX, 3);
     add_filter('upgrader_pre_download', $zip, 10, 2);
     $send = static fn ($job) => $call('jobs/plugin-update', $job + $pair, 200)['outcome'];
+    $protected = ['job_id'=>wp_generate_uuid4(),'plugin_file'=>'site-connector/other.php','from'=>'1','to'=>'2','active'=>false,'expires'=>time()+300];
+    $assert($send($protected) === 'invalid', 'Connector directory protected');
     foreach ([false,true] as $active) {
         file_put_contents(WP_PLUGIN_DIR.'/'.$file, $source."1.0\n*/");
         wp_clean_plugins_cache();
@@ -38,6 +40,20 @@
         $assert($send(['job_id'=>wp_generate_uuid4(),'to'=>'3.0']+$plan) === 'changed', 'Stale offer');
         $assert($send(['job_id'=>wp_generate_uuid4(),'active'=>!$active]+$plan) === 'changed', 'Activation changed');
         $assert($send(['job_id'=>wp_generate_uuid4(),'expires'=>time()-1]+$plan) === 'invalid', 'Expired step');
+        if (!$active) {
+            $identity = get_option('site_connector_v2_identity');
+            $disconnect = static function ($pre, $args, $url) {
+                if (str_contains($url, '/plugins/update-check/')) {
+                    update_option('site_connector_v2_identity', ['status'=>'disconnected'], false);
+                }
+                return $pre;
+            };
+            add_filter('pre_http_request', $disconnect, 1, 3);
+            $outcome = $send(['job_id'=>wp_generate_uuid4()]+$plan);
+            remove_filter('pre_http_request', $disconnect, 1);
+            update_option('site_connector_v2_identity', $identity, false);
+            $assert($outcome==='changed' && $downloads===0, 'Disconnect during offer refresh stops update');
+        }
         $job = ['job_id'=>wp_generate_uuid4()]+$plan;
         $result = $send($job);
         $assert($result === 'updated', 'Upgrade result '.$result);

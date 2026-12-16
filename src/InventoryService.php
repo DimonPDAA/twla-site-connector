@@ -42,11 +42,15 @@ final class InventoryService
                 'themes' => self::freshness($themes, 'response', $now),
             ),
             'wordpress' => get_bloginfo( 'version' ),
+            'database_current' => (int)get_option('db_version') === (int)$GLOBALS['wp_db_version'],
+            'stylesheet' => $theme->get_stylesheet(),
+            'template' => $theme->get_template(),
             'core_update' => $core_update,
             'php' => PHP_VERSION,
             'plugins' => $updates,
-            'themes' => array_values( array_map( static function ( $installed ) {
-                return array( 'slug' => $installed->get_stylesheet(), 'name' => $installed->get( 'Name' ), 'version' => $installed->get( 'Version' ) );
+            'themes' => array_values( array_map( static function ( $installed ) use ($themes) {
+                return array( 'slug' => $installed->get_stylesheet(), 'name' => $installed->get( 'Name' ), 'version' => $installed->get( 'Version' ),
+                    'available' => $themes->response[$installed->get_stylesheet()]['new_version'] ?? null );
             }, wp_get_themes() ) ),
             'active_theme' => array(
                 'name' => $theme->get( 'Name' ),

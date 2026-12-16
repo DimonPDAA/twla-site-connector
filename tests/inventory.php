@@ -10,8 +10,10 @@ touch(ABSPATH.'wp-admin/includes/update.php');
 function get_site_option($key, $default) { return $GLOBALS['options'][$key] ?? $default; }
 function is_plugin_active($file) { return true; }
 function get_site_transient($key) { return $GLOBALS['cache'][$key] ?? false; }
+$wp_db_version = 5;
 function wp_get_theme() {
     return new class {
+        public function get_template() { return 'parent'; }
         public function get_stylesheet() { return 'test'; }
         public function get($field) { return $field; }
     };

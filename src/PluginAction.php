@@ -7,29 +7,19 @@ final class PluginAction
 {
     public static function run(array $plan, string $archive): string
     {
-        $job = $plan['job_id'] ?? null;
-        $expires = $plan['expires'] ?? null;
         $action = $plan['action'] ?? '';
-        if (!is_string($job) || !wp_is_uuid($job, 4) || !is_int($expires) || $expires <= time() || $expires > time()+600
-            || !in_array($action, ['install','upload','activate','deactivate','delete'], true)
+        if (!in_array($action, ['install','upload','activate','deactivate','delete','core-update','theme-update'], true)
             || !is_string($plan['version'] ?? null) || $plan['version'] === '') {
             return 'invalid';
         }
-        require_once ABSPATH.'wp-admin/includes/file.php';
-        require_once ABSPATH.'wp-admin/includes/plugin.php';
-        require_once ABSPATH.'wp-admin/includes/update.php';
-        require_once ABSPATH.'wp-admin/includes/class-wp-upgrader.php';
-        $lock = 'site_connector_v2_maintenance';
-        if (!\WP_Upgrader::create_lock($lock, 300)) {
-            return 'busy';
-        }
-        try {
-            if (!add_option('site_connector_v2_update_'.$job, 1, '', false)) {
-                return 'duplicate';
-            }
-            wp_schedule_single_event(time()+1200, 'site_connector_v2_expire_update', [$job]);
-            if ((get_option('site_connector_v2_scan', [])['status'] ?? '') === 'running' || wp_is_recovery_mode()) {
+        require_once __DIR__.'/MaintenanceJob.php';
+        return MaintenanceJob::execute($plan, static function () use ($plan, $archive, $action): string {
+            if (wp_is_recovery_mode()) {
                 return 'busy';
+            }
+            if (in_array($action, ['core-update','theme-update'], true)) {
+                require_once __DIR__.'/ComponentUpdate.php';
+                return ComponentUpdate::apply($plan);
             }
             wp_clean_plugins_cache(false);
             if (in_array($action, ['install','upload','delete'], true)
@@ -79,11 +69,7 @@ final class PluginAction
             $result = delete_plugins([$file]);
             wp_update_plugins();
             return $result === true && !file_exists(WP_PLUGIN_DIR.'/'.$file) ? 'applied' : 'failed';
-        } catch (\Throwable) {
-            return 'failed';
-        } finally {
-            \WP_Upgrader::release_lock($lock);
-        }
+        });
     }
 
     private static function install(array $plan, string $archive): string
@@ -120,7 +106,7 @@ final class PluginAction
             }
             $file = self::inspect($path, $slug, $plan['version']);
             if (!$file || ($plan['action'] === 'upload' && $file !== ($plan['plugin_file'] ?? null))
-                || file_exists($dir) || is_link($dir) || time() >= $plan['expires'] || is_plugin_active($file)) {
+                || file_exists($dir) || is_link($dir) || !Connection::stillConnected($plan) || is_plugin_active($file)) {
                 return 'blocked';
             }
             $upgrader = new \Plugin_Upgrader(new \Automatic_Upgrader_Skin());

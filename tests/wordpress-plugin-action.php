@@ -41,7 +41,7 @@ use SiteConnector\Agent\SignedMessage;
     $assert($action('activate',['version'=>'0.9'])==='changed','Stale');
     $assert($action('activate')==='applied' && is_plugin_active($file),'Activate');
     $assert($action('delete')==='changed','Refuse active deletion');
-    $assert($action('deactivate',['plugin_file'=>'site-connector/site-connector.php','version'=>'0.8.0'])==='changed','Self protection');
+    $assert($action('deactivate',['plugin_file'=>'site-connector/site-connector.php','version'=>'0.9.0'])==='changed','Self protection');
     $r = $action('deactivate');
     $assert($r==='applied' && !is_plugin_active($file),'Deactivate '.$r);
     $r = $action('delete');

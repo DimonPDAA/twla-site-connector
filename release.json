@@ -3,6 +3,8 @@
     "main_file": "site-connector.php",
     "files": [
         "site-connector.php",
+        "src/MaintenanceJob.php",
+        "src/ComponentUpdate.php",
         "src/PluginAction.php",
         "src/PluginUpdate.php",
         "src/ToolsPage.php",

@@ -8,32 +8,14 @@ final class PluginUpdate
     public static function run(array $data): string
     {
         $file = $data['plugin_file'] ?? null;
-        $id = $data['job_id'] ?? null;
-        $expires = $data['expires'] ?? null;
-        if (!is_string($id) || !wp_is_uuid($id, 4) || !is_int($expires) || $expires <= time() || $expires > time()+600
-            || !is_string($file) || validate_file($file) !== 0 || $file === Release::FILE
+        if (!is_string($file) || validate_file($file) !== 0 || str_starts_with(strtolower($file), 'site-connector/')
             || !is_string($data['from'] ?? null) || $data['from'] === '' || !is_string($data['to'] ?? null)
             || !version_compare($data['to'], $data['from'], '>') || !is_bool($data['active'] ?? null)) {
             return 'invalid';
         }
 
-        require_once ABSPATH.'wp-admin/includes/file.php';
-        require_once ABSPATH.'wp-admin/includes/plugin.php';
-        require_once ABSPATH.'wp-admin/includes/update.php';
-        require_once ABSPATH.'wp-admin/includes/class-wp-upgrader.php';
-        $lock = 'site_connector_v2_maintenance';
-        if (!\WP_Upgrader::create_lock($lock, 300)) {
-            return 'busy';
-        }
-        try {
-            $key = 'site_connector_v2_update_'.$id;
-            if (!add_option($key, 1, '', false)) {
-                return 'duplicate';
-            }
-            wp_schedule_single_event(time()+1200, 'site_connector_v2_expire_update', [$id]);
-            if ((get_option('site_connector_v2_scan', [])['status'] ?? '') === 'running') {
-                return 'busy';
-            }
+        require_once __DIR__.'/MaintenanceJob.php';
+        return MaintenanceJob::execute($data, static function () use ($data, $file): string {
             if (wp_is_recovery_mode() || !wp_is_file_mod_allowed('plugin') || get_filesystem_method([], WP_PLUGIN_DIR) !== 'direct' || !WP_Filesystem()) {
                 return 'blocked';
             }
@@ -45,7 +27,7 @@ final class PluginUpdate
             }
             wp_update_plugins();
             $offer = get_site_transient('update_plugins')->response[$file] ?? null;
-            if (($offer->new_version ?? null) !== $data['to'] || ($offer->plugin ?? $file) !== $file || time() >= $expires) {
+            if (($offer->new_version ?? null) !== $data['to'] || ($offer->plugin ?? $file) !== $file || !Connection::stillConnected($data)) {
                 return 'changed';
             }
             if (!str_starts_with($offer->package ?? '', 'https://')
@@ -80,10 +62,6 @@ final class PluginUpdate
             wp_update_plugins();
             return $ok === true && (get_plugins()[$file]['Version'] ?? null) === $data['to']
                 && is_plugin_active($file) === $data['active'] ? 'updated' : 'failed';
-        } catch (\Throwable) {
-            return 'failed';
-        } finally {
-            \WP_Upgrader::release_lock($lock);
-        }
+        });
     }
 }

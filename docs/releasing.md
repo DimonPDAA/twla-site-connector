@@ -15,6 +15,6 @@ The signed payload is compact UTF-8 JSON with unescaped slashes. Fields in order
 
 Use an isolated WordPress container at /var/www/html with a fresh MariaDB database and no external network. Mount the checkout read-only at /preview. For example, inside the disposable container run:
 
-    DISPOSABLE_WORDPRESS_TEST=yes php /preview/tests/wordpress-install.php /preview/dist/0.8.0
+    DISPOSABLE_WORDPRESS_TEST=yes php /preview/tests/wordpress-install.php /preview/dist/0.9.0
 
 This installs WordPress in the empty database, activates the signed ZIP and scans the installation. It then simulates a previous version header and intercepts HTTP responses to test the real WordPress plugin upgrader. Never point this test at a live installation.
