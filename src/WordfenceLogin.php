@@ -11,7 +11,7 @@ defined('ABSPATH') || exit;
 
 final class WordfenceLogin
 {
-    // Only the reviewed plugin version and its registered callbacks are supported.
+    // Require the reviewed authentication handlers and their execution order.
     private const HOOKS = [
         'authenticate' => [
             'wfAuthenticationLog::beginAuthentication' => 1,
@@ -27,11 +27,45 @@ final class WordfenceLogin
         'wp_login_errors' => [Controller_WordfenceLS::class.'::_wp_login_errors' => 25],
     ];
 
+    private static function installed(): bool
+    {
+        return defined('WORDFENCE_VERSION') || class_exists('wordfence', false);
+    }
+
+    private static function supportsLogin(): bool
+    {
+        try {
+            $apis = [
+                [Controller_Settings::shared(), 'get_required_2fa_role_activation_time', 'get_required_passkey_role_activation_time'],
+                [Controller_Permissions::shared(), 'get_all_roles'],
+                [Controller_Users::shared(), 'has_2fa_active', 'has_passkey_active', 'requires_additional_auth'],
+                [Controller_CAPTCHA::shared(), 'enabled'],
+                [Controller_WordfenceLS::shared(), '_authenticate'],
+                [\wfConfig::class, 'get_ser'],
+                [\wfCredentialsController::class, 'cachedCredentialStatus'],
+                [\wfUtils::class, 'getIP'],
+                [\wfBlock::class, 'lockoutForIP'],
+                [\wordfence::class, 'loginInitAction'],
+            ];
+            foreach ($apis as $api) {
+                $provider = array_shift($api);
+                foreach ($api as $method) {
+                    if (!is_callable([$provider, $method])) {
+                        return false;
+                    }
+                }
+            }
+            return defined('wfCredentialsController::UNCACHED') && defined('wfCredentialsController::NOT_LEAKED');
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
     public static function compatible(array $core): bool
     {
         $expected = [];
-        if (defined('WORDFENCE_VERSION')) {
-            if (WORDFENCE_VERSION !== '9.2.1') {
+        if (self::installed()) {
+            if (!self::supportsLogin()) {
                 return false;
             }
             $expected = self::HOOKS;
@@ -47,9 +81,12 @@ final class WordfenceLogin
                         $observer = new \ReflectionFunction($fn);
                         if ($observer->getClosureScopeClass()?->name === 'wfAuditLogObserversPreview'
                             && $observer->getFileName() === WP_PLUGIN_DIR.'/wordfence/lib/audit-log/wfAuditLogObserversPreview.php'
-                            && $observer->getStartLine() === 24) {
+                            && $observer->getNumberOfRequiredParameters() === 0) {
                             continue;
                         }
+                    }
+                    if (!is_callable($fn)) {
+                        return false;
                     }
                     if (is_array($fn) && is_object($fn[0])) {
                         $fn = get_class($fn[0]).'::'.$fn[1];
@@ -66,24 +103,30 @@ final class WordfenceLogin
 
     public static function allows(\WP_User $user): bool
     {
-        if (!defined('WORDFENCE_VERSION')) {
+        if (!self::installed()) {
             return true;
         }
         try {
             // Also respect configured role policies during enrollment grace periods.
             $settings = Controller_Settings::shared();
-            foreach (Controller_Permissions::shared()->get_all_roles($user) as $role) {
+            $roles = Controller_Permissions::shared()->get_all_roles($user);
+            if (!is_array($roles) || !$roles || array_diff($user->roles, $roles)) {
+                return false;
+            }
+            foreach ($roles as $role) {
                 if ($settings->get_required_2fa_role_activation_time($role) !== false
                     || $settings->get_required_passkey_role_activation_time($role) !== false) {
                     return false;
                 }
             }
             $users = Controller_Users::shared();
-            if ($users->has_2fa_active($user) || $users->has_passkey_active($user)
-                || $users->requires_additional_auth($user, $grace) || $grace
-                || Controller_CAPTCHA::shared()->enabled()
-                || \wfConfig::get_ser('twoFactorUsers', [])
-                || \wfCredentialsController::cachedCredentialStatus($user) === \wfCredentialsController::LEAKED
+            $grace = null;
+            if ($users->has_2fa_active($user) !== false || $users->has_passkey_active($user) !== false
+                || $users->requires_additional_auth($user, $grace) !== false || $grace !== false
+                || Controller_CAPTCHA::shared()->enabled() !== false
+                || \wfConfig::get_ser('twoFactorUsers', []) !== []
+                || !in_array(\wfCredentialsController::cachedCredentialStatus($user),
+                    [\wfCredentialsController::UNCACHED, \wfCredentialsController::NOT_LEAKED], true)
                 || \wfBlock::lockoutForIP(\wfUtils::getIP()) !== false) {
                 return false;
             }

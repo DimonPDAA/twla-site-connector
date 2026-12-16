@@ -15,8 +15,8 @@ The signed payload is compact UTF-8 JSON with unescaped slashes. Fields in order
 
 Use an isolated WordPress container at /var/www/html with a fresh MariaDB database and no external network. Mount the checkout read-only at /preview. For example, inside the disposable container run:
 
-    DISPOSABLE_WORDPRESS_TEST=yes php /preview/tests/wordpress-install.php /preview/dist/0.9.2
+    DISPOSABLE_WORDPRESS_TEST=yes php /preview/tests/wordpress-install.php /preview/dist/0.9.3
 
-For the optional Wordfence integration test, verify the official Wordfence 9.2.1 ZIP against WordPress.org checksums and place it at dist/wordfence.9.2.1.zip. In a fresh isolated container run the same install command with --wordfence, then run tests/wordpress-wordfence.php twice, first without arguments and then with --required. Keep DISPOSABLE_WORDPRESS_TEST=yes for both. The test enables mandatory administrator 2FA in this temporary database only.
+For the optional Wordfence integration test, verify official Wordfence ZIPs against WordPress.org checksums and place them at dist/wordfence.X.Y.Z.zip. In separate fresh isolated containers run the same install command with --wordfence 9.2.0 and --wordfence 9.2.1, then run tests/wordpress-wordfence.php twice, first without arguments and then with --required. Keep DISPOSABLE_WORDPRESS_TEST=yes for both. The test enables mandatory administrator 2FA in this temporary database only.
 
 This installs WordPress in the empty database, activates the signed ZIP and scans the installation. It then simulates a previous version header and intercepts HTTP responses to test the real WordPress plugin upgrader. Never point this test at a live installation.

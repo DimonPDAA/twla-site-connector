@@ -50,7 +50,9 @@ if ($s['status']!=='completed')throw new Exception('Scan incomplete');
 define('SITE_CONNECTOR_DISPOSABLE_TEST',true);
 
 if ($testWordfence) {
-    $result = unzip_file('/preview/dist/wordfence.9.2.1.zip', WP_PLUGIN_DIR);
+    $version = $argv[3] ?? '9.2.1';
+    if (!preg_match('/^\d+\.\d+\.\d+$/D', $version)) throw new RuntimeException('Invalid fixture version');
+    $result = unzip_file('/preview/dist/wordfence.'.$version.'.zip', WP_PLUGIN_DIR);
     if ($result !== true) throw new RuntimeException('Missing Wordfence fixture');
     wp_clean_plugins_cache();
     if (is_wp_error(activate_plugin('wordfence/wordfence.php'))) throw new RuntimeException('Wordfence activation');
